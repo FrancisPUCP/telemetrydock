@@ -2,30 +2,64 @@
 
 **Open-source ground station backend for CubeSats, rockets and ESP32/Arduino projects.**
 
-TelemetryDock reads telemetry packets from a serial port, validates and stores them,
-and serves them over a REST API and a WebSocket so any dashboard can show them live.
+TelemetryDock reads telemetry packets from a serial port, validates them,
+and serves them over a REST API so any dashboard can show them.
 
 > ⚠️ Early development (v0.1). Not ready for production yet.
 
-## Planned for v0.1
+## Features
 
-- [ ] Read packets from a serial port (ESP32 / Arduino)
-- [ ] Validate and store telemetry
-- [ ] REST API: latest packet, time range, CSV export
-- [ ] WebSocket stream with every new packet
+- ✅ Simple, documented [line protocol](docs/PROTOCOL.md) with optional checksum
+- ✅ Serial port reader with auto-reconnect (Linux, Windows, macOS)
+- ✅ Built-in simulator: try it without any hardware
+- ✅ REST API: status, latest packet, recent packets
+- 🔜 WebSocket live stream
+- 🔜 Database storage and CSV export
 
 ## Requirements
 
 - Java 25+
 - Maven 3.9+
 
-## Run it
+## Quick start (no hardware)
 
 ```bash
 mvn spring-boot:run
 ```
 
-Then open <http://localhost:8080/api/status>.
+The simulator starts by default. Open:
+
+- <http://localhost:8080/api/status> — is it running, packet counters
+- <http://localhost:8080/api/telemetry/latest> — the last packet
+- <http://localhost:8080/api/telemetry?limit=10> — the last 10 packets
+
+## Using a real board
+
+1. Flash [`examples/esp32/telemetrydock_example.ino`](examples/esp32/telemetrydock_example.ino)
+   (or make your firmware follow the [protocol](docs/PROTOCOL.md)).
+2. Run:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.arguments="--telemetrydock.source=serial --telemetrydock.serial.port=/dev/ttyUSB0"
+```
+
+On Linux, if the port can't be opened, add yourself to the `dialout` group and log in again:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+## Configuration
+
+All settings live in `src/main/resources/application.properties`:
+
+| Property | Default | Meaning |
+|----------|---------|---------|
+| `telemetrydock.source` | `simulator` | `simulator` or `serial` |
+| `telemetrydock.serial.port` | `/dev/ttyUSB0` | Serial device (`COM3` on Windows) |
+| `telemetrydock.serial.baud-rate` | `115200` | Must match `Serial.begin(...)` |
+| `telemetrydock.simulator.interval-ms` | `1000` | Time between simulated packets |
+| `telemetrydock.buffer-size` | `1000` | Packets kept in memory |
 
 ## License
 
