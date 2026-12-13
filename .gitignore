@@ -1,0 +1,14 @@
+target/
+*.class
+*.log
+*.db
+
+# IntelliJ
+.idea/
+*.iml
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
