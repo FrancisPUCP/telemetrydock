@@ -1,11 +1,15 @@
 # TelemetryDock 🚢🛰️
 
+[![CI](https://github.com/FrancisPUCP/telemetrydock/actions/workflows/ci.yml/badge.svg)](https://github.com/FrancisPUCP/telemetrydock/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/FrancisPUCP/telemetrydock)](https://github.com/FrancisPUCP/telemetrydock/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Open-source ground station backend for CubeSats, rockets and ESP32/Arduino projects.**
 
 TelemetryDock reads telemetry packets from a serial port, validates them,
 and serves them over a REST API and a WebSocket so any dashboard can show them live.
 
-> ⚠️ Early development (v0.1). Not ready for production yet.
+> ⚠️ Early stage (v0.1). Feedback and issues are very welcome!
 
 ## Features
 
@@ -18,15 +22,13 @@ and serves them over a REST API and a WebSocket so any dashboard can show them l
 - ✅ Storage in SQLite (default, zero setup), MySQL or PostgreSQL
 - ✅ CSV export of a whole flight
 
-## Requirements
-
-- Java 25+
-- Maven 3.9+
-
 ## Quick start (no hardware)
 
+You only need **Java 25+**. Download `telemetrydock-x.y.z.jar` from the
+[latest release](https://github.com/FrancisPUCP/telemetrydock/releases/latest) and run:
+
 ```bash
-mvn spring-boot:run
+java -jar telemetrydock-0.1.0.jar
 ```
 
 The simulator starts by default. Open:
@@ -47,7 +49,7 @@ Export them, optionally for a time range:
 /api/telemetry/export.csv?from=2026-12-13T20:00:00Z&to=2026-12-13T21:00:00Z
 ```
 
-To use MySQL or PostgreSQL instead, change these lines in `application.properties`:
+To use MySQL or PostgreSQL instead, put these lines in `application.properties` next to the jar:
 
 ```properties
 spring.datasource.url=jdbc:postgresql://localhost:5432/telemetrydock
@@ -80,7 +82,7 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 2. Run:
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.arguments="--telemetrydock.source=serial --telemetrydock.serial.port=/dev/ttyUSB0"
+java -jar telemetrydock-0.1.0.jar --telemetrydock.source=serial --telemetrydock.serial.port=/dev/ttyUSB0
 ```
 
 On Linux, if the port can't be opened, add yourself to the `dialout` group and log in again:
@@ -91,7 +93,8 @@ sudo usermod -aG dialout $USER
 
 ## Configuration
 
-All settings live in `src/main/resources/application.properties`:
+Pass any setting as `--name=value` on the command line, or put them in an
+`application.properties` file next to the jar:
 
 | Property | Default | Meaning |
 |----------|---------|---------|
@@ -100,6 +103,22 @@ All settings live in `src/main/resources/application.properties`:
 | `telemetrydock.serial.baud-rate` | `115200` | Must match `Serial.begin(...)` |
 | `telemetrydock.simulator.interval-ms` | `1000` | Time between simulated packets |
 | `telemetrydock.buffer-size` | `1000` | Packets kept in memory |
+
+## Building from source
+
+Requires Java 25+ and Maven 3.9+.
+
+```bash
+git clone https://github.com/FrancisPUCP/telemetrydock.git
+cd telemetrydock
+mvn spring-boot:run      # run
+mvn verify               # tests + jar in target/
+```
+
+## Contributing
+
+Issues and pull requests are welcome! If you use TelemetryDock in your CubeSat,
+rocket or student project, please open an issue and tell us — it helps a lot.
 
 ## License
 
