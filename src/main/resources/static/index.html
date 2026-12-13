@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TelemetryDock — Live</title>
+<style>
+  :root { --bg:#0e1116; --panel:#161b22; --line:#2a313c; --text:#e6edf3; --muted:#8b949e; --accent:#4cc2ff; --ok:#3fb950; --bad:#f85149; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; letter-spacing:.3px; }
+  .status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--bad); }
+  .dot.on { background:var(--ok); }
+  main { padding:24px; max-width:1100px; margin:0 auto; }
+  .meta { color:var(--muted); font-size:13px; margin-bottom:16px; font-variant-numeric: tabular-nums; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card .k { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.6px; }
+  .card .v { font-size:26px; margin-top:6px; font-variant-numeric: tabular-nums; }
+  .chart { margin-top:20px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .chart .k { color:var(--muted); font-size:12px; margin-bottom:8px; }
+  select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:2px 6px; }
+  canvas { width:100%; height:220px; display:block; }
+  .empty { color:var(--muted); padding:40px 0; text-align:center; }
+  footer { color:var(--muted); font-size:12px; text-align:center; padding:24px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚢 TelemetryDock</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="conn">connecting…</span></div>
+</header>
+<main>
+  <div class="meta" id="meta">Waiting for packets…</div>
+  <div class="cards" id="cards"><div class="empty">No data yet</div></div>
+  <div class="chart">
+    <div class="k">History of <select id="field"></select> (last 120 packets)</div>
+    <canvas id="canvas"></canvas>
+  </div>
+</main>
+<footer>Live stream from <code>/ws/telemetry</code> · <a href="/api/status">status</a> · <a href="/api/telemetry?limit=10">REST API</a></footer>
+<script>
+  const MAX_POINTS = 120;
+  const history = {};            // field -> [values]
+  const cards = document.getElementById('cards');
+  const select = document.getElementById('field');
+  const canvas = document.getElementById('canvas');
+  let lastSeq = null, lost = 0;
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(`${proto}://${location.host}/ws/telemetry`);
+    ws.onopen = () => setConn(true);
+    ws.onclose = () => { setConn(false); setTimeout(connect, 2000); };
+    ws.onmessage = (e) => onPacket(JSON.parse(e.data));
+  }
+
+  function setConn(on) {
+    document.getElementById('dot').classList.toggle('on', on);
+    document.getElementById('conn').textContent = on ? 'live' : 'disconnected — retrying';
+  }
+
+  function onPacket(p) {
+    if (lastSeq !== null && p.sequence > lastSeq + 1) lost += p.sequence - lastSeq - 1;
+    lastSeq = p.sequence;
+    document.getElementById('meta').textContent =
+      `Packet #${p.sequence} · ${new Date(p.receivedAt).toLocaleTimeString()} · lost: ${lost}`;
+
+    const names = Object.keys(p.fields);
+    if (cards.dataset.keys !== names.join(',')) {
+      cards.dataset.keys = names.join(',');
+      cards.innerHTML = names.map(n => `<div class="card"><div class="k">${n}</div><div class="v" id="v-${n}">–</div></div>`).join('');
+      const current = select.value;
+      select.innerHTML = names.map(n => `<option>${n}</option>`).join('');
+      select.value = names.includes(current) ? current : (names.includes('alt') ? 'alt' : names[0]);
+    }
+    for (const n of names) {
+      const v = p.fields[n];
+      document.getElementById(`v-${n}`).textContent = Number.isInteger(v) ? v : v.toFixed(3).replace(/\.?0+$/, '');
+      (history[n] ??= []).push(v);
+      if (history[n].length > MAX_POINTS) history[n].shift();
+    }
+    draw();
+  }
+
+  function draw() {
+    const data = history[select.value] || [];
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+    if (data.length < 2) return;
+    let min = Math.min(...data), max = Math.max(...data);
+    if (min === max) { min -= 1; max += 1; }
+    const pad = 24;
+    ctx.fillStyle = '#8b949e'; ctx.font = '11px system-ui';
+    ctx.fillText(max.toFixed(2), 4, 12); ctx.fillText(min.toFixed(2), 4, h - 4);
+    ctx.strokeStyle = '#4cc2ff'; ctx.lineWidth = 2; ctx.beginPath();
+    data.forEach((v, i) => {
+      const x = pad + (i / (MAX_POINTS - 1)) * (w - pad - 8);
+      const y = 8 + (1 - (v - min) / (max - min)) * (h - 24);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  select.onchange = draw;
+  window.onresize = draw;
+  connect();
+</script>
+</body>
+</html>

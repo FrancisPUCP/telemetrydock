@@ -3,7 +3,7 @@
 **Open-source ground station backend for CubeSats, rockets and ESP32/Arduino projects.**
 
 TelemetryDock reads telemetry packets from a serial port, validates them,
-and serves them over a REST API so any dashboard can show them.
+and serves them over a REST API and a WebSocket so any dashboard can show them live.
 
 > ⚠️ Early development (v0.1). Not ready for production yet.
 
@@ -13,7 +13,8 @@ and serves them over a REST API so any dashboard can show them.
 - ✅ Serial port reader with auto-reconnect (Linux, Windows, macOS)
 - ✅ Built-in simulator: try it without any hardware
 - ✅ REST API: status, latest packet, recent packets
-- 🔜 WebSocket live stream
+- ✅ WebSocket live stream at `/ws/telemetry`
+- ✅ Built-in live page at <http://localhost:8080/>
 - 🔜 Database storage and CSV export
 
 ## Requirements
@@ -29,9 +30,23 @@ mvn spring-boot:run
 
 The simulator starts by default. Open:
 
+- <http://localhost:8080/> — live page with values and a chart
 - <http://localhost:8080/api/status> — is it running, packet counters
 - <http://localhost:8080/api/telemetry/latest> — the last packet
 - <http://localhost:8080/api/telemetry?limit=10> — the last 10 packets
+
+## WebSocket
+
+Connect to `ws://localhost:8080/ws/telemetry`. Every packet arrives as JSON:
+
+```json
+{"sequence":42,"receivedAt":"2026-12-13T22:39:03Z","fields":{"alt":152.3,"az":9.81}}
+```
+
+```js
+const ws = new WebSocket("ws://localhost:8080/ws/telemetry");
+ws.onmessage = (e) => console.log(JSON.parse(e.data));
+```
 
 ## Using a real board
 

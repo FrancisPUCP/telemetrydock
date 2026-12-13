@@ -1,7 +1,9 @@
 package io.github.francispucp.telemetrydock.ingest;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
+import io.github.francispucp.telemetrydock.protocol.TelemetryPacket;
 import io.github.francispucp.telemetrydock.protocol.TelemetryParseException;
 import io.github.francispucp.telemetrydock.protocol.TelemetryParser;
 import org.slf4j.Logger;
@@ -18,13 +20,15 @@ public class TelemetryIngestService {
 
     private final TelemetryParser parser = new TelemetryParser();
     private final TelemetryStore store;
+    private final List<TelemetryListener> listeners;
 
     private final AtomicLong accepted = new AtomicLong();
     private final AtomicLong rejected = new AtomicLong();
     private final AtomicLong ignored = new AtomicLong();
 
-    public TelemetryIngestService(TelemetryStore store) {
+    public TelemetryIngestService(TelemetryStore store, List<TelemetryListener> listeners) {
         this.store = store;
+        this.listeners = List.copyOf(listeners);
     }
 
     public void ingest(String line) {
@@ -32,6 +36,7 @@ public class TelemetryIngestService {
             parser.parse(line).ifPresentOrElse(packet -> {
                 store.add(packet);
                 accepted.incrementAndGet();
+                notifyListeners(packet);
                 log.debug("packet {} accepted: {}", packet.sequence(), packet.fields());
             }, () -> {
                 ignored.incrementAndGet();
@@ -40,6 +45,16 @@ public class TelemetryIngestService {
         } catch (TelemetryParseException e) {
             rejected.incrementAndGet();
             log.warn("rejected line '{}': {}", line, e.getMessage());
+        }
+    }
+
+    private void notifyListeners(TelemetryPacket packet) {
+        for (TelemetryListener listener : listeners) {
+            try {
+                listener.onPacket(packet);
+            } catch (RuntimeException e) {
+                log.warn("listener {} failed: {}", listener.getClass().getSimpleName(), e.getMessage());
+            }
         }
     }
 
