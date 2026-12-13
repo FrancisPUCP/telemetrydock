@@ -15,7 +15,8 @@ and serves them over a REST API and a WebSocket so any dashboard can show them l
 - ✅ REST API: status, latest packet, recent packets
 - ✅ WebSocket live stream at `/ws/telemetry`
 - ✅ Built-in live page at <http://localhost:8080/>
-- 🔜 Database storage and CSV export
+- ✅ Storage in SQLite (default, zero setup), MySQL or PostgreSQL
+- ✅ CSV export of a whole flight
 
 ## Requirements
 
@@ -34,6 +35,30 @@ The simulator starts by default. Open:
 - <http://localhost:8080/api/status> — is it running, packet counters
 - <http://localhost:8080/api/telemetry/latest> — the last packet
 - <http://localhost:8080/api/telemetry?limit=10> — the last 10 packets
+- <http://localhost:8080/api/telemetry/export.csv> — download everything saved as CSV
+
+## Storage and CSV export
+
+Packets are saved to `telemetrydock.db` (SQLite) in the folder where you run TelemetryDock.
+Export them, optionally for a time range:
+
+```
+/api/telemetry/export.csv
+/api/telemetry/export.csv?from=2026-12-13T20:00:00Z&to=2026-12-13T21:00:00Z
+```
+
+To use MySQL or PostgreSQL instead, change these lines in `application.properties`:
+
+```properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/telemetrydock
+spring.datasource.username=telemetrydock
+spring.datasource.password=secret
+spring.datasource.driver-class-name=org.postgresql.Driver
+spring.sql.init.platform=postgresql
+# and delete spring.datasource.hikari.maximum-pool-size=1
+```
+
+For MySQL use `jdbc:mysql://...`, `com.mysql.cj.jdbc.Driver` and `spring.sql.init.platform=mysql`.
 
 ## WebSocket
 

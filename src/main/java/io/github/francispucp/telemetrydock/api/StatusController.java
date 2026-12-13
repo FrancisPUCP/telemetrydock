@@ -5,6 +5,7 @@ import java.util.Map;
 
 import io.github.francispucp.telemetrydock.config.TelemetryDockProperties;
 import io.github.francispucp.telemetrydock.ingest.TelemetryIngestService;
+import io.github.francispucp.telemetrydock.storage.TelemetryRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,10 +19,13 @@ public class StatusController {
 
     private final TelemetryIngestService ingest;
     private final TelemetryDockProperties properties;
+    private final TelemetryRepository repository;
 
-    public StatusController(TelemetryIngestService ingest, TelemetryDockProperties properties) {
+    public StatusController(TelemetryIngestService ingest, TelemetryDockProperties properties,
+                            TelemetryRepository repository) {
         this.ingest = ingest;
         this.properties = properties;
+        this.repository = repository;
     }
 
     @GetMapping("/status")
@@ -34,7 +38,8 @@ public class StatusController {
                 "packets", Map.of(
                         "accepted", ingest.acceptedCount(),
                         "rejected", ingest.rejectedCount(),
-                        "ignored", ingest.ignoredCount()),
+                        "ignored", ingest.ignoredCount(),
+                        "stored", repository.count()),
                 "time", Instant.now().toString());
     }
 }

@@ -2,6 +2,8 @@ target/
 *.class
 *.log
 *.db
+*.db-wal
+*.db-shm
 
 # IntelliJ
 .idea/
